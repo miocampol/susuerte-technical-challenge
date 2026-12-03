@@ -1,0 +1,503 @@
+{
+  "name": "Susuerte · Consolidado de ventas semanal (Ruta A)",
+  "nodes": [
+    {
+      "id": "n1",
+      "name": "Formulario: subir los Excel",
+      "webhookId": "susuerte-ventas-form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "formTitle": "Consolidado de ventas semanal · Susuerte",
+        "formDescription": "Sube los 3 reportes de ventas de la semana y los 2 maestros. Recibirás un .zip con el consolidado de la semana en Excel (hojas ventas, errores y resumen), los correos para quienes estén por debajo del 80 % y un resumen de la ejecución.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Ventas Manizales",
+              "fieldType": "file",
+              "multipleFiles": false,
+              "acceptFileTypes": ".xlsx",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Ventas Chinchiná",
+              "fieldType": "file",
+              "multipleFiles": false,
+              "acceptFileTypes": ".xlsx",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Ventas La Dorada",
+              "fieldType": "file",
+              "multipleFiles": false,
+              "acceptFileTypes": ".xlsx",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Maestro de asesores",
+              "fieldType": "file",
+              "multipleFiles": false,
+              "acceptFileTypes": ".xlsx",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Catálogo de productos",
+              "fieldType": "file",
+              "multipleFiles": false,
+              "acceptFileTypes": ".xlsx",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "buttonLabel": "Procesar semana"
+        }
+      }
+    },
+    {
+      "id": "n2",
+      "name": "Webhook (automatización)",
+      "webhookId": "susuerte-ventas-semana",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "susuerte-ventas-semana",
+        "responseMode": "lastNode",
+        "responseData": "firstEntryBinary",
+        "responseBinaryPropertyName": "data",
+        "options": {}
+      }
+    },
+    {
+      "id": "n3",
+      "name": "Separar archivos",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        100
+      ],
+      "parameters": {
+        "jsCode": "// Nodo Code \"Separar archivos\" (Run Once for All Items)\n// El formulario entrega UN item con los 5 Excel como binarios.\n// Aquí se convierte en un item por archivo (y por hoja, en el caso del maestro),\n// para que \"Extract From File\" lea cada uno por separado dentro del bucle.\n\nconst out = [];\n\nfor (const item of $input.all()) {\n  for (const [campo, bin] of Object.entries(item.binary ?? {})) {\n    const nombre = (bin.fileName || campo).toLowerCase();\n    const base = { archivo: bin.fileName || campo, campo };\n\n    if (nombre.includes('maestro')) {\n      // El maestro trae dos hojas: asesores (metas) y coordinadores (correos para la copia).\n      out.push({ json: { ...base, tipo: 'maestro', hoja: 'Asesores' }, binary: { data: bin } });\n      out.push({ json: { ...base, tipo: 'coordinadores', hoja: 'Coordinadores' }, binary: { data: bin } });\n    } else if (nombre.includes('catalogo') || nombre.includes('catálogo')) {\n      out.push({ json: { ...base, tipo: 'catalogo', hoja: '' }, binary: { data: bin } });\n    } else {\n      // Hoja vacía = primera hoja del archivo (cada zona nombra la suya distinto).\n      out.push({ json: { ...base, tipo: 'ventas', hoja: '' }, binary: { data: bin } });\n    }\n  }\n}\n\nif (!out.some((i) => i.json.tipo === 'maestro')) throw new Error('Falta el archivo maestro_asesores.xlsx');\nif (!out.some((i) => i.json.tipo === 'catalogo')) throw new Error('Falta el archivo catalogo_productos.xlsx');\nif (!out.some((i) => i.json.tipo === 'ventas')) throw new Error('No se recibió ningún archivo de ventas');\n\nreturn out;\n"
+      }
+    },
+    {
+      "id": "n4",
+      "name": "Un archivo a la vez",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        460,
+        100
+      ],
+      "parameters": {
+        "options": {}
+      }
+    },
+    {
+      "id": "n5",
+      "name": "Leer Excel",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "alwaysOutputData": true,
+      "position": [
+        680,
+        260
+      ],
+      "parameters": {
+        "operation": "xlsx",
+        "binaryPropertyName": "data",
+        "options": {
+          "headerRow": false,
+          "includeEmptyCells": true,
+          "rawData": true,
+          "sheetName": "={{ $json.hoja }}"
+        }
+      }
+    },
+    {
+      "id": "n6",
+      "name": "Etiquetar filas",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "alwaysOutputData": true,
+      "position": [
+        900,
+        260
+      ],
+      "parameters": {
+        "jsCode": "// Nodo Code \"Etiquetar filas\" (Run Once for All Items), dentro del bucle.\n// \"Extract From File\" devuelve las filas como { row: [...] } pero no recuerda de qué archivo vienen.\n// El bucle procesa un archivo por vuelta, así que el archivo actual es el item del nodo \"Un archivo a la vez\".\n\nconst actual = $('Un archivo a la vez').first().json;\n\nreturn $input\n  .all()\n  .map((item, i) => ({\n    json: {\n      archivo: actual.archivo,\n      tipo: actual.tipo,\n      hoja: actual.hoja,\n      fila: i + 1, // número de fila en Excel (para trazabilidad en la hoja \"errores\")\n      row: item.json.row,\n    },\n  }))\n  .filter((item) => Array.isArray(item.json.row)); // una hoja vacía no rompe el bucle\n"
+      }
+    },
+    {
+      "id": "n7",
+      "name": "Limpiar y consolidar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        700,
+        -60
+      ],
+      "parameters": {
+        "jsCode": "// Nodo Code \"Limpiar y consolidar\" (Run Once for All Items)\n// Recibe todas las filas etiquetadas { archivo, tipo, hoja, fila, row: [...] } y devuelve UN item con:\n//   ventas   → tabla limpia: fecha, zona, asesor, punto_venta, producto, linea, valor\n//   errores  → registros que no se pudieron corregir, con el motivo\n//   resumen  → por asesor: total vendido, meta semanal, % de cumplimiento\n//   bajos    → asesores por debajo del 80 % (para los correos)\n//   log      → conteo de cada corrección, para el README y la sustentación\n\nconst UMBRAL = 0.8;\n\n// ---------- utilidades ----------\nconst norm = (v) =>\n  String(v ?? '')\n    .normalize('NFD')\n    .replace(/[̀-ͯ]/g, '') // quita tildes\n    .replace(/&/g, ' y ')\n    .replace(/\\s+/g, ' ')\n    .trim()\n    .toLowerCase();\n\nconst vacia = (row) => row.every((c) => String(c ?? '').trim() === '');\nconst pad = (n) => String(n).padStart(2, '0');\nconst iso = (y, m, d) => `${y}-${pad(m)}-${pad(d)}`;\nconst MESES = { ene: 1, feb: 2, mar: 3, abr: 4, may: 5, jun: 6, jul: 7, ago: 8, sep: 9, set: 9, oct: 10, nov: 11, dic: 12 };\n\n/** Acepta serial de Excel, dd/mm/aaaa, aaaa/mm/dd, dd-mmm-aaaa. Devuelve 'AAAA-MM-DD' o null. */\nfunction parseFecha(v) {\n  if (typeof v === 'number' && v > 20000 && v < 80000) {\n    const ms = Date.UTC(1899, 11, 30) + Math.round(v) * 86400000; // época de Excel\n    const d = new Date(ms);\n    return iso(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());\n  }\n  const s = String(v ?? '').trim().toLowerCase();\n  let m;\n  if ((m = s.match(/^(\\d{1,2})[\\/\\-.](\\d{1,2})[\\/\\-.](\\d{4})$/))) return valida(+m[3], +m[2], +m[1]);\n  if ((m = s.match(/^(\\d{4})[\\/\\-.](\\d{1,2})[\\/\\-.](\\d{1,2})$/))) return valida(+m[1], +m[2], +m[3]);\n  if ((m = s.match(/^(\\d{1,2})[\\s\\-\\/]([a-z]{3})[a-z]*\\.?[\\s\\-\\/](\\d{4})$/)) && MESES[m[2]]) return valida(+m[3], MESES[m[2]], +m[1]);\n  return null;\n}\nfunction valida(y, mo, d) {\n  const dt = new Date(Date.UTC(y, mo - 1, d));\n  return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d ? iso(y, mo, d) : null;\n}\n\n/** \"$ 386.700\", \"253.600 pesos\", 386700 → número. Los puntos son separadores de miles (formato colombiano). */\nfunction parseValor(v) {\n  if (typeof v === 'number') return v;\n  const s = String(v ?? '').trim();\n  if (!s) return null;\n  const negativo = /^-|\\(.*\\)/.test(s);\n  const digitos = s.replace(/,\\d{1,2}$/, '').replace(/[^\\d]/g, '');\n  if (!digitos) return null;\n  return (negativo ? -1 : 1) * Number(digitos);\n}\n\n// ---------- 1. agrupar filas por archivo ----------\nconst porArchivo = {};\nfor (const { json } of $input.all()) {\n  if (!Array.isArray(json.row)) continue;\n  const k = `${json.tipo}::${json.archivo}`;\n  (porArchivo[k] ??= { tipo: json.tipo, archivo: json.archivo, filas: [] }).filas.push({ n: json.fila, row: json.row });\n}\nconst grupos = Object.values(porArchivo);\nconst deTipo = (t) => grupos.filter((g) => g.tipo === t);\n\n/** Encuentra la fila de encabezados (la primera que contiene todas las palabras clave) y devuelve índices por columna. */\nfunction encabezados(filas, columnas) {\n  for (let i = 0; i < Math.min(filas.length, 15); i++) {\n    const celdas = filas[i].row.map(norm);\n    const idx = {};\n    for (const [campo, patron] of Object.entries(columnas)) idx[campo] = celdas.findIndex((c) => patron.test(c));\n    const requeridas = Object.entries(columnas).filter(([c]) => !c.startsWith('_')).map(([c]) => c);\n    if (requeridas.every((c) => idx[c] >= 0)) return { fila: i, idx };\n  }\n  return null;\n}\n\n// ---------- 2. maestros ----------\nconst catalogo = []; // { nombre, linea, clave }\nfor (const g of deTipo('catalogo')) {\n  const h = encabezados(g.filas, { nombre: /^producto/, linea: /linea/ });\n  if (!h) throw new Error(`No encontré los encabezados en ${g.archivo}`);\n  for (const { row } of g.filas.slice(h.fila + 1)) {\n    if (vacia(row)) continue;\n    catalogo.push({ nombre: String(row[h.idx.nombre]).trim(), linea: String(row[h.idx.linea]).trim(), clave: norm(row[h.idx.nombre]) });\n  }\n}\n\nconst coordinadores = {}; // nombre normalizado → correo\nfor (const g of deTipo('coordinadores')) {\n  const h = encabezados(g.filas, { nombre: /coordinador/, correo: /correo/ });\n  if (!h) continue;\n  for (const { row } of g.filas.slice(h.fila + 1)) if (!vacia(row)) coordinadores[norm(row[h.idx.nombre])] = String(row[h.idx.correo]).trim();\n}\n\nconst asesores = []; // del maestro\nfor (const g of deTipo('maestro')) {\n  const h = encabezados(g.filas, { nombre: /asesor/, zona: /zona/, pdv: /punto/, correo: /correo/, meta: /meta/, coordinador: /coordinador/ });\n  if (!h) throw new Error(`No encontré los encabezados en ${g.archivo}`);\n  for (const { row } of g.filas.slice(h.fila + 1)) {\n    if (vacia(row)) continue;\n    const coordinador = String(row[h.idx.coordinador]).trim();\n    asesores.push({\n      asesor: String(row[h.idx.nombre]).trim(),\n      clave: norm(row[h.idx.nombre]),\n      zona: String(row[h.idx.zona]).trim(),\n      punto_venta: String(row[h.idx.pdv]).trim(),\n      correo: String(row[h.idx.correo]).trim(),\n      meta: parseValor(row[h.idx.meta]),\n      coordinador,\n      correo_coordinador: coordinadores[norm(coordinador)] ?? '',\n    });\n  }\n}\nconst asesorPorClave = Object.fromEntries(asesores.map((a) => [a.clave, a]));\n\n// Productos: primero el nombre oficial exacto; si no, reglas por palabra clave (variantes vistas en los archivos).\nconst REGLAS_PRODUCTO = [\n  [/^chance/, 'chance'],\n  [/^loteria/, 'loteria'],\n  [/^baloto/, 'baloto'],\n  [/^raspa/, 'raspa y listo'],\n  [/^giro/, 'giros'],\n  [/^recarga/, 'recargas y paquetes'],\n  [/^(pago|recaudo).*servicio/, 'pago de servicios publicos'],\n  [/^soat/, 'soat'],\n];\nfunction productoOficial(valor) {\n  const k = norm(valor);\n  const exacto = catalogo.find((p) => p.clave === k);\n  if (exacto) return exacto;\n  for (const [patron, clave] of REGLAS_PRODUCTO) if (patron.test(k)) return catalogo.find((p) => p.clave === clave) ?? null;\n  return null;\n}\n\nconst ZONAS = [...new Set(asesores.map((a) => a.zona))];\nconst zonaDeArchivo = (archivo) => ZONAS.find((z) => norm(archivo).replace(/[_\\s]/g, '').includes(norm(z).replace(/\\s/g, ''))) ?? '';\n\n// ---------- 3. ventas ----------\n// La semana NO está fija: se deduce de las fechas de los archivos (la semana ISO con más registros),\n// así el mismo flujo sirve el próximo lunes sin tocar nada.\nfunction semanaISO(fechaIso) {\n  const d = new Date(`${fechaIso}T00:00:00Z`);\n  const lunes = new Date(d); lunes.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));\n  const jueves = new Date(lunes); jueves.setUTCDate(lunes.getUTCDate() + 3);\n  const inicioAnio = new Date(Date.UTC(jueves.getUTCFullYear(), 0, 1));\n  const numero = Math.floor((jueves - inicioAnio) / 86400000 / 7) + 1;\n  const domingo = new Date(lunes); domingo.setUTCDate(lunes.getUTCDate() + 6);\n  const txt = (x) => x.toISOString().slice(0, 10);\n  return { numero, desde: txt(lunes), hasta: txt(domingo) };\n}\nconst encabezadosVentas = (g) => encabezados(g.filas, {\n  fecha: /fecha/,\n  asesor: /asesor|vendedor/,\n  pdv: /punto|pdv/,\n  producto: /producto|linea/,\n  valor: /^(valor|vlr)/, // ojo: \"fecha_venta\" también contiene \"venta\"\n  _obs: /observ/,\n});\nconst votos = {};\nfor (const g of deTipo('ventas')) {\n  const h = encabezadosVentas(g);\n  if (!h) throw new Error(`No encontré los encabezados de ventas en ${g.archivo}`);\n  for (const { row } of g.filas.slice(h.fila + 1)) {\n    const f = parseFecha(row[h.idx.fecha]);\n    if (f) { const k = semanaISO(f).desde; votos[k] = (votos[k] ?? 0) + 1; }\n  }\n}\nconst lunesSemana = Object.entries(votos).sort((a, b) => b[1] - a[1])[0]?.[0];\nif (!lunesSemana) throw new Error('No encontré ninguna fecha válida en los archivos de ventas');\nconst SEMANA = semanaISO(lunesSemana);\n\nconst ventas = [];\nconst errores = [];\nconst log = { filas_leidas: 0, filas_vacias: 0, filas_total: 0, duplicados: 0, fechas_unificadas: 0, nombres_corregidos: 0, productos_corregidos: 0, valores_texto: 0, anulaciones: 0 };\nconst vistos = new Map();\n\nfor (const g of deTipo('ventas')) {\n  const h = encabezadosVentas(g);\n  const zonaArchivo = zonaDeArchivo(g.archivo);\n\n  for (const { n, row } of g.filas.slice(h.fila + 1)) {\n    if (vacia(row)) { log.filas_vacias++; continue; }\n    if (row.some((c) => /^total(es)?$/.test(norm(c)))) { log.filas_total++; continue; }\n    log.filas_leidas++;\n\n    const original = {\n      fecha: row[h.idx.fecha], asesor: row[h.idx.asesor], punto_venta: row[h.idx.pdv],\n      producto: row[h.idx.producto], valor: row[h.idx.valor], observaciones: h.idx._obs >= 0 ? row[h.idx._obs] : '',\n    };\n    const motivos = [];\n\n    const fecha = parseFecha(original.fecha);\n    if (!fecha) motivos.push('Fecha vacía o en un formato desconocido');\n    else if (fecha < SEMANA.desde || fecha > SEMANA.hasta) motivos.push(`Fecha ${fecha} fuera de la semana ${SEMANA.numero}`);\n    else if (String(original.fecha) !== fecha) log.fechas_unificadas++;\n\n    const asesor = asesorPorClave[norm(original.asesor)];\n    if (!asesor) motivos.push(`Asesor \"${String(original.asesor).trim()}\" no existe en el maestro`);\n    else if (String(original.asesor) !== asesor.asesor) log.nombres_corregidos++;\n\n    const producto = productoOficial(original.producto);\n    if (!producto) motivos.push(`Producto \"${String(original.producto).trim()}\" no está en el catálogo`);\n    else if (String(original.producto) !== producto.nombre) log.productos_corregidos++;\n\n    const valor = parseValor(original.valor);\n    const obs = norm(original.observaciones);\n    if (valor === null) motivos.push(`Valor vacío${obs ? ` (${String(original.observaciones).trim()})` : ''}`);\n    else if (valor < 0 && !obs.includes('anul')) motivos.push('Valor negativo sin justificación');\n    else if (valor === 0) motivos.push('Valor en cero');\n    if (typeof original.valor === 'string' && valor !== null) log.valores_texto++;\n\n    if (asesor && zonaArchivo && asesor.zona !== zonaArchivo) motivos.push(`El asesor pertenece a ${asesor.zona}, no a ${zonaArchivo}`);\n\n    if (motivos.length) {\n      errores.push({ zona: zonaArchivo, archivo: g.archivo, fila: n, ...original, motivo: motivos.join('; ') });\n      continue;\n    }\n\n    const venta = {\n      fecha, zona: asesor.zona, asesor: asesor.asesor, punto_venta: asesor.punto_venta,\n      producto: producto.nombre, linea: producto.linea, valor,\n    };\n    const clave = [venta.fecha, venta.asesor, venta.producto, venta.valor].join('|');\n    if (vistos.has(clave)) {\n      log.duplicados++;\n      errores.push({ zona: zonaArchivo, archivo: g.archivo, fila: n, ...original, motivo: `Duplicado de la fila ${vistos.get(clave)} (se conservó la primera)` });\n      continue;\n    }\n    vistos.set(clave, n);\n    if (valor < 0) log.anulaciones++;\n    ventas.push(venta);\n  }\n}\n\nventas.sort((a, b) => a.fecha.localeCompare(b.fecha) || a.zona.localeCompare(b.zona) || a.asesor.localeCompare(b.asesor));\n\n// ---------- 4. resumen y cumplimiento ----------\nconst resumen = asesores.map((a) => {\n  const suyas = ventas.filter((v) => v.asesor === a.asesor);\n  const total = suyas.reduce((s, v) => s + v.valor, 0);\n  const porProducto = {};\n  for (const v of suyas) porProducto[v.producto] = (porProducto[v.producto] ?? 0) + v.valor;\n  const ranking = Object.entries(porProducto).sort((x, y) => y[1] - x[1]);\n  const cumplimiento = a.meta ? total / a.meta : 0;\n  return {\n    zona: a.zona,\n    asesor: a.asesor,\n    punto_venta: a.punto_venta,\n    coordinador: a.coordinador,\n    total_vendido: total,\n    meta_semanal: a.meta,\n    cumplimiento: Math.round(cumplimiento * 10000) / 10000,\n    estado: cumplimiento >= UMBRAL ? 'Cumple' : 'Por debajo del 80 %',\n    // datos de apoyo para el correo\n    correo: a.correo,\n    correo_coordinador: a.correo_coordinador,\n    num_ventas: suyas.length,\n    dias_con_ventas: new Set(suyas.map((v) => v.fecha)).size,\n    producto_fuerte: ranking[0]?.[0] ?? '',\n    faltante_80: Math.max(0, Math.round(a.meta * UMBRAL - total)),\n  };\n});\nresumen.sort((a, b) => a.zona.localeCompare(b.zona) || a.cumplimiento - b.cumplimiento);\n\nconst bajos = resumen.filter((r) => r.cumplimiento < UMBRAL);\n\nreturn [{ json: { semana: SEMANA, umbral: UMBRAL, ventas, errores, resumen, bajos, log } }];\n"
+      }
+    },
+    {
+      "id": "n8",
+      "name": "Asesores bajo el 80 %",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "alwaysOutputData": true,
+      "position": [
+        920,
+        -60
+      ],
+      "parameters": {
+        "jsCode": "// Nodo Code \"Asesores bajo el 80 %\" (Run Once for All Items)\n// Un item por asesor que no llegó al 80 %, con el prompt para la IA.\n// Control de calidad: la IA SOLO redacta el párrafo motivador y no recibe permiso para poner cifras.\n// Las cifras (total, meta, %) las inserta el flujo en la plantilla del correo, así la IA no puede equivocarse en ellas.\n\nconst { bajos, semana } = $input.first().json;\n\nreturn bajos.map((a) => ({\n  json: {\n    ...a,\n    semana: semana.numero,\n    prompt: [\n      'Eres el área comercial de Susuerte S.A. (Colombia). Escribe UN párrafo corto (2 a 3 frases, máximo 70 palabras),',\n      'en español colombiano, cálido, respetuoso y motivador, tuteando al asesor. El correo ya empieza con \"Hola, <nombre>:\", así que no repitas el nombre al inicio.',\n      'Reconoce su esfuerzo, anímalo a cerrar la brecha la próxima semana y sugiere apoyarse en su producto más fuerte.',\n      'REGLAS: no escribas números, porcentajes, montos ni fechas; no culpes ni presiones; no inventes datos; sin saludo ni firma.',\n      `Datos: asesor ${a.asesor}; punto de venta ${a.punto_venta}; zona ${a.zona}; producto más fuerte: ${a.producto_fuerte || 'no disponible'}.`,\n    ].join(' '),\n  },\n}));\n"
+      }
+    },
+    {
+      "id": "n9",
+      "name": "IA: redactar mensaje",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput",
+      "position": [
+        1140,
+        -60
+      ],
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-4o-mini"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "={{ $json.prompt }}"
+            }
+          ]
+        },
+        "options": {
+          "maxTokens": 200,
+          "temperature": 0.7
+        }
+      },
+      "credentials": {
+        "openAiApi": {
+          "id": "REEMPLAZAR_CON_TU_CREDENCIAL",
+          "name": "OpenAI (o compatible)"
+        }
+      }
+    },
+    {
+      "id": "n10",
+      "name": "Construir Excel y correos",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1360,
+        -60
+      ],
+      "parameters": {
+        "jsCode": "// Nodo Code \"Construir Excel y correos\" (Run Once for All Items)\n// Entrada: la respuesta de la IA (un item por asesor bajo el 80 %, en el mismo orden).\n// Salida: UN item con binarios:\n//   x0..xN → las piezas XML del archivo .xlsx (el nodo \"Comprimir Excel\" las empaqueta en consolidado_semanaNN.xlsx)\n//   c0..cN → un correo .html por asesor bajo el 80 %\n//   log    → resumen_ejecucion.txt\n// El .xlsx se arma a mano (formato Office Open XML) porque el sandbox del nodo Code no permite librerías,\n// y así se puede RESALTAR en rojo a quienes están por debajo del 80 %.\n\nconst datos = $('Limpiar y consolidar').first().json;\nconst asesoresBajos = $('Asesores bajo el 80 %').all().map((i) => i.json);\nconst respuestasIA = $input.all().map((i) => i.json);\n\n// ---------- utilidades ----------\nconst esc = (s) =>\n  String(s ?? '')\n    .replace(/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F]/g, '')\n    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\nconst pesos = (n) => '$ ' + Math.round(n).toString().replace(/\\B(?=(\\d{3})+(?!\\d))/g, '.');\nconst pct = (r) => (r * 100).toFixed(1).replace('.', ',') + ' %';\nconst slug = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');\nconst primerNombre = (s) => String(s).trim().split(/\\s+/)[0];\nconst binario = (texto, fileName, mimeType) => ({\n  data: Buffer.from(texto, 'utf8').toString('base64'),\n  mimeType,\n  fileName,\n  fileExtension: fileName.split('.').pop(),\n});\n\n// ---------- 1. XLSX (Office Open XML) ----------\n// Estilos (índices de cellXfs): 0 normal, 1 encabezado, 2 pesos, 3 porcentaje, 4 fecha, 5-7 lo mismo resaltado en rojo\nconst S = { normal: 0, header: 1, pesos: 2, pct: 3, fecha: 4, alerta: 5, alertaPesos: 6, alertaPct: 7 };\nconst stylesXml = `<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">\n<numFmts count=\"3\"><numFmt numFmtId=\"164\" formatCode=\"&quot;$&quot; #,##0\"/><numFmt numFmtId=\"165\" formatCode=\"0.0%\"/><numFmt numFmtId=\"166\" formatCode=\"yyyy-mm-dd\"/></numFmts>\n<fonts count=\"3\"><font><sz val=\"11\"/><name val=\"Calibri\"/></font><font><b/><sz val=\"11\"/><color rgb=\"FFFFFFFF\"/><name val=\"Calibri\"/></font><font><b/><sz val=\"11\"/><color rgb=\"FF9C0006\"/><name val=\"Calibri\"/></font></fonts>\n<fills count=\"4\"><fill><patternFill patternType=\"none\"/></fill><fill><patternFill patternType=\"gray125\"/></fill><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FF1D3A8F\"/><bgColor indexed=\"64\"/></patternFill></fill><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFFFC7CE\"/><bgColor indexed=\"64\"/></patternFill></fill></fills>\n<borders count=\"1\"><border><left/><right/><top/><bottom/><diagonal/></border></borders>\n<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs>\n<cellXfs count=\"8\">\n<xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/>\n<xf numFmtId=\"0\" fontId=\"1\" fillId=\"2\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\"/>\n<xf numFmtId=\"164\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\"/>\n<xf numFmtId=\"165\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\"/>\n<xf numFmtId=\"166\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\"/>\n<xf numFmtId=\"0\" fontId=\"2\" fillId=\"3\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\"/>\n<xf numFmtId=\"164\" fontId=\"2\" fillId=\"3\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyFill=\"1\"/>\n<xf numFmtId=\"165\" fontId=\"2\" fillId=\"3\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyFill=\"1\"/>\n</cellXfs>\n<cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles>\n</styleSheet>`;\n\nconst colLetra = (i) => { let s = ''; for (i++; i > 0; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + ((i - 1) % 26)) + s; return s; };\nconst serialFecha = (isoDate) => { const [y, m, d] = isoDate.split('-').map(Number); return (Date.UTC(y, m - 1, d) - Date.UTC(1899, 11, 30)) / 86400000; };\n\n/** columnas: [{ titulo, campo, tipo: 'texto'|'pesos'|'pct'|'fecha'|'numero', ancho }]; alerta(fila) → resaltar fila */\nfunction hojaXml(columnas, filas, alerta = () => false) {\n  const celda = (ref, valor, tipo, rojo) => {\n    if (valor === null || valor === undefined || valor === '') return `<c r=\"${ref}\" s=\"${rojo ? S.alerta : S.normal}\"/>`;\n    if (tipo === 'fecha' && /^\\d{4}-\\d{2}-\\d{2}$/.test(valor)) return `<c r=\"${ref}\" s=\"${S.fecha}\"><v>${serialFecha(valor)}</v></c>`;\n    if (['pesos', 'pct', 'numero'].includes(tipo) && typeof valor === 'number') {\n      const s = tipo === 'pesos' ? (rojo ? S.alertaPesos : S.pesos) : tipo === 'pct' ? (rojo ? S.alertaPct : S.pct) : rojo ? S.alerta : S.normal;\n      return `<c r=\"${ref}\" s=\"${s}\"><v>${valor}</v></c>`;\n    }\n    return `<c r=\"${ref}\" t=\"inlineStr\" s=\"${rojo ? S.alerta : S.normal}\"><is><t xml:space=\"preserve\">${esc(valor)}</t></is></c>`;\n  };\n  const cabecera = `<row r=\"1\">${columnas.map((c, i) => `<c r=\"${colLetra(i)}1\" t=\"inlineStr\" s=\"${S.header}\"><is><t>${esc(c.titulo)}</t></is></c>`).join('')}</row>`;\n  const cuerpo = filas.map((f, r) => {\n    const rojo = alerta(f);\n    return `<row r=\"${r + 2}\">${columnas.map((c, i) => celda(`${colLetra(i)}${r + 2}`, f[c.campo], c.tipo, rojo)).join('')}</row>`;\n  }).join('');\n  const ultima = `${colLetra(columnas.length - 1)}${filas.length + 1}`;\n  return `<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">\n<sheetViews><sheetView workbookViewId=\"0\"><pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\"/></sheetView></sheetViews>\n<cols>${columnas.map((c, i) => `<col min=\"${i + 1}\" max=\"${i + 1}\" width=\"${c.ancho ?? 16}\" customWidth=\"1\"/>`).join('')}</cols>\n<sheetData>${cabecera}${cuerpo}</sheetData>\n<autoFilter ref=\"A1:${ultima}\"/>\n</worksheet>`;\n}\n\nconst hojas = [\n  {\n    nombre: 'ventas',\n    xml: hojaXml(\n      [\n        { titulo: 'fecha', campo: 'fecha', tipo: 'fecha', ancho: 12 },\n        { titulo: 'zona', campo: 'zona', ancho: 12 },\n        { titulo: 'asesor', campo: 'asesor', ancho: 20 },\n        { titulo: 'punto_venta', campo: 'punto_venta', ancho: 24 },\n        { titulo: 'producto', campo: 'producto', ancho: 26 },\n        { titulo: 'linea_negocio', campo: 'linea', ancho: 24 },\n        { titulo: 'valor', campo: 'valor', tipo: 'pesos', ancho: 14 },\n      ],\n      datos.ventas,\n    ),\n  },\n  {\n    nombre: 'errores',\n    xml: hojaXml(\n      [\n        { titulo: 'zona', campo: 'zona', ancho: 12 },\n        { titulo: 'archivo', campo: 'archivo', ancho: 24 },\n        { titulo: 'fila', campo: 'fila', tipo: 'numero', ancho: 6 },\n        { titulo: 'fecha (original)', campo: 'fecha', ancho: 14 },\n        { titulo: 'asesor (original)', campo: 'asesor', ancho: 20 },\n        { titulo: 'producto (original)', campo: 'producto', ancho: 22 },\n        { titulo: 'valor (original)', campo: 'valor', ancho: 14 },\n        { titulo: 'observaciones', campo: 'observaciones', ancho: 24 },\n        { titulo: 'motivo', campo: 'motivo', ancho: 52 },\n      ],\n      datos.errores,\n    ),\n  },\n  {\n    nombre: 'resumen',\n    xml: hojaXml(\n      [\n        { titulo: 'zona', campo: 'zona', ancho: 12 },\n        { titulo: 'asesor', campo: 'asesor', ancho: 20 },\n        { titulo: 'punto_venta', campo: 'punto_venta', ancho: 24 },\n        { titulo: 'coordinador', campo: 'coordinador', ancho: 16 },\n        { titulo: 'total_vendido', campo: 'total_vendido', tipo: 'pesos', ancho: 15 },\n        { titulo: 'meta_semanal', campo: 'meta_semanal', tipo: 'pesos', ancho: 15 },\n        { titulo: 'cumplimiento', campo: 'cumplimiento', tipo: 'pct', ancho: 13 },\n        { titulo: 'estado', campo: 'estado', ancho: 20 },\n      ],\n      datos.resumen,\n      (f) => f.cumplimiento < datos.umbral,\n    ),\n  },\n];\n\nconst partes = {\n  '[Content_Types].xml': `<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/><Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/>${hojas.map((_, i) => `<Override PartName=\"/xl/worksheets/sheet${i + 1}.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>`).join('')}</Types>`,\n  '_rels/.rels': `<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>`,\n  'xl/workbook.xml': `<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><sheets>${hojas.map((h, i) => `<sheet name=\"${h.nombre}\" sheetId=\"${i + 1}\" r:id=\"rId${i + 1}\"/>`).join('')}</sheets></workbook>`,\n  'xl/_rels/workbook.xml.rels': `<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">${hojas.map((_, i) => `<Relationship Id=\"rId${i + 1}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet${i + 1}.xml\"/>`).join('')}<Relationship Id=\"rId${hojas.length + 1}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/></Relationships>`,\n  'xl/styles.xml': stylesXml,\n};\nhojas.forEach((h, i) => (partes[`xl/worksheets/sheet${i + 1}.xml`] = h.xml));\n\n// ---------- 2. correos ----------\nconst PLANTILLA = (a) =>\n  `Sabemos que esta semana le pusiste empeño en ${a.punto_venta}. ` +\n  `Estás más cerca de lo que parece: con constancia y apoyándote en ${a.producto_fuerte || 'tus productos más vendidos'}, ` +\n  'que es donde más fuerte estás, puedes cerrar la brecha la próxima semana. ¡Cuentas con todo nuestro apoyo!';\n\n/** Control de la IA: el texto debe existir, tener un largo razonable y NO traer cifras, correos ni enlaces. */\nfunction textoIA(r) {\n  const t = String(r?.message?.content ?? r?.choices?.[0]?.message?.content ?? r?.content ?? r?.text ?? r?.output ?? '')\n    .trim().replace(/^[\"“]|[\"”]$/g, '');\n  if (!t || r?.error) return { texto: null, motivo: r?.error ? 'la IA respondió con error' : 'la IA no respondió' };\n  if (t.length < 60 || t.length > 600) return { texto: null, motivo: 'largo fuera de rango' };\n  if (/\\d/.test(t)) return { texto: null, motivo: 'incluía cifras' };\n  if (/@|https?:/i.test(t)) return { texto: null, motivo: 'incluía correos o enlaces' };\n  return { texto: t, motivo: '' };\n}\n\nconst correos = [];\nconst registroCorreos = [];\nasesoresBajos.filter((a) => a.asesor).forEach((a, i) => {\n  const ia = textoIA(respuestasIA[i]);\n  const mensaje = ia.texto ?? PLANTILLA(a);\n  const asunto = `Tu resultado de la semana ${a.semana}: vamos por más`;\n  const html = `<!doctype html>\n<html lang=\"es-CO\"><head><meta charset=\"utf-8\"><title>${esc(asunto)}</title>\n<meta name=\"to\" content=\"${esc(a.correo)}\"><meta name=\"cc\" content=\"${esc(a.correo_coordinador)}\"></head>\n<body style=\"margin:0;background:#F4F6FB;font-family:Arial,Helvetica,sans-serif;color:#222\">\n<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background:#F4F6FB;padding:24px 0\"><tr><td align=\"center\">\n<table role=\"presentation\" width=\"600\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:600px;background:#fff;border-radius:12px;overflow:hidden\">\n<tr><td style=\"background:#eef2fb;padding:12px 24px;font-size:13px;color:#47506b\">\n<b>Para:</b> ${esc(a.asesor)} &lt;${esc(a.correo)}&gt;<br><b>CC:</b> ${esc(a.coordinador)} &lt;${esc(a.correo_coordinador)}&gt;<br><b>Asunto:</b> ${esc(asunto)}\n</td></tr>\n<tr><td style=\"background:#1D3A8F;color:#fff;padding:20px 24px;font-size:22px;font-weight:bold\">Susuerte <span style=\"color:#F5C400\">★</span></td></tr>\n<tr><td style=\"padding:24px\">\n<p style=\"margin:0 0 16px;font-size:16px\">Hola, ${esc(primerNombre(a.asesor))}:</p>\n<p style=\"margin:0 0 20px;font-size:16px;line-height:1.55\">${esc(mensaje)}</p>\n<table role=\"presentation\" width=\"100%\" cellpadding=\"10\" cellspacing=\"0\" style=\"border-collapse:collapse;font-size:15px\">\n<tr><td style=\"border-bottom:1px solid #d9dfee\">Total vendido en la semana ${a.semana}</td><td align=\"right\" style=\"border-bottom:1px solid #d9dfee\"><b>${pesos(a.total_vendido)}</b></td></tr>\n<tr><td style=\"border-bottom:1px solid #d9dfee\">Meta semanal</td><td align=\"right\" style=\"border-bottom:1px solid #d9dfee\"><b>${pesos(a.meta_semanal)}</b></td></tr>\n<tr><td style=\"border-bottom:1px solid #d9dfee\">Cumplimiento</td><td align=\"right\" style=\"border-bottom:1px solid #d9dfee\"><b style=\"color:#b42318\">${pct(a.cumplimiento)}</b></td></tr>\n<tr><td>Te faltaron para llegar al 80 %</td><td align=\"right\"><b>${pesos(a.faltante_80)}</b></td></tr>\n</table>\n<p style=\"margin:20px 0 0;font-size:15px;line-height:1.55\">Tu coordinador, ${esc(a.coordinador)}, está en copia y con gusto te acompaña para planear la próxima semana.</p>\n<p style=\"margin:20px 0 0;font-size:15px\">Un abrazo,<br><b>Área Comercial · Susuerte S.A.</b></p>\n</td></tr></table></td></tr></table>\n</body></html>`;\n  const fileName = `correos/${slug(a.zona)}_${slug(a.asesor)}.html`;\n  correos.push(binario(html, fileName, 'text/html'));\n  registroCorreos.push(`- ${a.asesor} (${pct(a.cumplimiento)}) → ${fileName} · redacción: ${ia.texto ? 'IA' : `plantilla (${ia.motivo})`}`);\n});\n\n// ---------- 3. log de ejecución ----------\nconst L = datos.log;\nconst log = `Consolidado de ventas · semana ${datos.semana.numero} (${datos.semana.desde} a ${datos.semana.hasta})\nGenerado: ${new Date().toLocaleString('es-CO', { timeZone: 'America/Bogota', dateStyle: 'long', timeStyle: 'short' })} (hora Colombia)\n\nFilas de venta leídas: ${L.filas_leidas} (descartadas: ${L.filas_vacias} vacías y ${L.filas_total} de totales)\nVentas válidas en el consolidado: ${datos.ventas.length}\nRegistros en la hoja \"errores\": ${datos.errores.length} (de ellos ${L.duplicados} duplicados)\nCorrecciones: ${L.fechas_unificadas} fechas llevadas a AAAA-MM-DD, ${L.nombres_corregidos} nombres de asesor, ${L.productos_corregidos} nombres de producto, ${L.valores_texto} valores escritos como texto, ${L.anulaciones} anulación restada.\n\nAsesores por debajo del 80 %: ${registroCorreos.length}\n${registroCorreos.join('\\n') || '- ninguno'}\n`;\n\n// ---------- salida ----------\nconst binary = {};\nObject.entries(partes).forEach(([ruta, xml], i) => (binary[`x${i}`] = binario(xml, ruta, 'application/xml')));\ncorreos.forEach((c, i) => (binary[`c${i}`] = c));\nbinary.log = binario(log, 'resumen_ejecucion.txt', 'text/plain');\n\nreturn [{\n  json: {\n    partesExcel: Object.keys(partes).map((_, i) => `x${i}`).join(','),\n    archivosCorreo: correos.map((_, i) => `c${i}`).join(','),\n    correos: correos.length,\n  },\n  binary,\n}];\n"
+      }
+    },
+    {
+      "id": "n11",
+      "name": "Comprimir Excel",
+      "type": "n8n-nodes-base.compression",
+      "typeVersion": 1.1,
+      "position": [
+        1580,
+        -60
+      ],
+      "parameters": {
+        "operation": "compress",
+        "binaryPropertyName": "={{ $json.partesExcel }}",
+        "outputFormat": "zip",
+        "fileName": "={{ 'consolidado_semana' + $('Limpiar y consolidar').first().json.semana.numero + '.xlsx' }}",
+        "binaryPropertyOutput": "data"
+      }
+    },
+    {
+      "id": "n12",
+      "name": "Juntar resultado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1800,
+        -60
+      ],
+      "parameters": {
+        "jsCode": "// Nodo Code \"Juntar resultado\" (Run Once for All Items)\n// \"Comprimir Excel\" deja solo el .xlsx; aquí se le vuelven a pegar los correos y el log\n// para que \"Comprimir resultado\" arme un único zip descargable.\n\nconst excel = $input.first().binary.data;\nconst anterior = $('Construir Excel y correos').first();\nconst binary = { excel: { ...excel, fileName: `consolidado_semana${$('Limpiar y consolidar').first().json.semana.numero}.xlsx`, fileExtension: 'xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' } };\n\nfor (const [clave, bin] of Object.entries(anterior.binary)) {\n  if (clave.startsWith('c') || clave === 'log') binary[clave] = bin;\n}\n\nreturn [{ json: { archivos: Object.keys(binary).join(',') }, binary }];\n"
+      }
+    },
+    {
+      "id": "n13",
+      "name": "Comprimir resultado",
+      "type": "n8n-nodes-base.compression",
+      "typeVersion": 1.1,
+      "position": [
+        2020,
+        -60
+      ],
+      "parameters": {
+        "operation": "compress",
+        "binaryPropertyName": "={{ $json.archivos }}",
+        "outputFormat": "zip",
+        "fileName": "={{ 'resultado_semana' + $('Limpiar y consolidar').first().json.semana.numero + '.zip' }}",
+        "binaryPropertyOutput": "data"
+      }
+    },
+    {
+      "id": "n14",
+      "name": "¿Vino del formulario?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2240,
+        -60
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $('Formulario: subir los Excel').isExecuted }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n15",
+      "name": "Descargar resultado",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 1,
+      "position": [
+        2460,
+        -160
+      ],
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "returnBinary",
+        "inputDataFieldName": "data",
+        "completionTitle": "¡Semana procesada!",
+        "completionMessage": "Se descargó un .zip con el consolidado en Excel, los correos y el resumen de la ejecución."
+      },
+      "webhookId": "243693f9-d204-4a11-8c84-0dfdbf1d62a4"
+    },
+    {
+      "id": "n16",
+      "name": "Devolver zip (webhook)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        2460,
+        40
+      ],
+      "parameters": {}
+    }
+  ],
+  "connections": {
+    "Formulario: subir los Excel": {
+      "main": [
+        [
+          {
+            "node": "Separar archivos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook (automatización)": {
+      "main": [
+        [
+          {
+            "node": "Separar archivos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Separar archivos": {
+      "main": [
+        [
+          {
+            "node": "Un archivo a la vez",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Un archivo a la vez": {
+      "main": [
+        [
+          {
+            "node": "Limpiar y consolidar",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Leer Excel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer Excel": {
+      "main": [
+        [
+          {
+            "node": "Etiquetar filas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Etiquetar filas": {
+      "main": [
+        [
+          {
+            "node": "Un archivo a la vez",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limpiar y consolidar": {
+      "main": [
+        [
+          {
+            "node": "Asesores bajo el 80 %",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Asesores bajo el 80 %": {
+      "main": [
+        [
+          {
+            "node": "IA: redactar mensaje",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IA: redactar mensaje": {
+      "main": [
+        [
+          {
+            "node": "Construir Excel y correos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Construir Excel y correos": {
+      "main": [
+        [
+          {
+            "node": "Comprimir Excel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Comprimir Excel": {
+      "main": [
+        [
+          {
+            "node": "Juntar resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Juntar resultado": {
+      "main": [
+        [
+          {
+            "node": "Comprimir resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Comprimir resultado": {
+      "main": [
+        [
+          {
+            "node": "¿Vino del formulario?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Vino del formulario?": {
+      "main": [
+        [
+          {
+            "node": "Descargar resultado",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Devolver zip (webhook)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "America/Bogota",
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  }
+}

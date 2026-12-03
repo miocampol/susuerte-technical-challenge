@@ -1,0 +1,12 @@
+Consolidado de ventas · semana 47 (2026-11-16 a 2026-11-22)
+Generado: 3 de diciembre de 2026 a las 10:33 a. m. (hora Colombia)
+
+Filas de venta leídas: 242 (descartadas: 2 vacías y 1 de totales)
+Ventas válidas en el consolidado: 233
+Registros en la hoja "errores": 9 (de ellos 5 duplicados)
+Correcciones: 242 fechas llevadas a AAAA-MM-DD, 164 nombres de asesor, 179 nombres de producto, 82 valores escritos como texto, 1 anulación restada.
+
+Asesores por debajo del 80 %: 3
+- Sofía Valencia (73,1 %) → correos/chinchina_sofia_valencia.html · redacción: plantilla (la IA respondió con error)
+- Sebastián Muñoz (68,7 %) → correos/la_dorada_sebastian_munoz.html · redacción: plantilla (la IA respondió con error)
+- Andrés Gómez (74,3 %) → correos/manizales_andres_gomez.html · redacción: plantilla (la IA respondió con error)
