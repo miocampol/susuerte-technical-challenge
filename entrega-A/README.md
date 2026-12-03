@@ -59,7 +59,7 @@ El código de cada nodo Code está en `n8n/code/` (es el mismo que va dentro del
 | Chinchiná | Dos filas de título antes de los encabezados, y columnas con otros nombres (`fecha_venta`, `vendedor`, `pdv`, `linea`, `vlr`) | Detectar la fila de encabezados y mapear las columnas por palabra clave |
 | Todos | Fechas en 4 formatos: `16/11/2026`, `16-nov-2026`, `2026/11/16` y número de serie de Excel | Todas a `AAAA-MM-DD`; en el Excel quedan como fecha real |
 | Todos | Nombres con mayúsculas, sin tildes, con espacios dobles (`VALENTINA RIOS`, `Andres Gomez`) | Comparar sin tildes, mayúsculas ni espacios extra y escribir el nombre del maestro (164 corregidos) |
-| Todos | ~30 variantes de producto (`Raspa&Listo`, `Chance tradicional`, `Recargas celular`, `LOTERIAS`, `giro`…) | Primero el nombre exacto del catálogo, luego reglas por palabra clave (179 corregidos) |
+| Todos | 22 formas de escribir los productos distintas a la oficial (`Raspa&Listo`, `Chance tradicional`, `Recargas celular`, `LOTERIAS`, `giro`…) | Primero el nombre exacto del catálogo, luego reglas por palabra clave (179 corregidos) |
 | Chinchiná, La Dorada | Valores como texto: `"$ 386.700"`, `"253.600 pesos"` | Convertir a número, con el punto como separador de miles (82 valores) |
 | Manizales, Chinchiná | Filas idénticas repetidas (5) | Se conserva la primera; la copia va a `errores` con la fila que repite |
 | Manizales | 2 filas vacías y 1 fila `TOTAL` | Se descartan; quedan contadas en el log |
