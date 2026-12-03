@@ -60,6 +60,25 @@ Los datos se cargan con `fetch` desde `public/data/servicios.json` y `public/dat
 - El municipio del formulario permite los 27 municipios de Caldas, no solo donde ya hay puntos: un aliado puede estar donde aún no hay presencia.
 - El logo y Lucky se tomaron de susuerte.com, como permite el brief. Los puntos, direcciones y horarios son ficticios y así se indica en la página.
 
+## B2 — La página en WordPress
+
+Está en `wordpress/`:
+- `wordpress-playground.zip`: exportación del sitio desde WordPress Playground (menú *Export → Download as .zip*). Para abrirlo, entra a [playground.wordpress.net](https://playground.wordpress.net) → *Playgrounds → Import from .zip*.
+- `capturas/desktop.png`: la página en computador.
+
+Qué tiene:
+- Tema **Twenty Twenty-Five** (de bloques) y la página **"Servicios"** como página de inicio (*Settings → Reading → A static page*).
+- La página está hecha con el editor de bloques:
+  - un **Cover** azul `#1D3A8F` con el título, el subtítulo y un botón amarillo `#F5C400` "Encuentra tu punto";
+  - un bloque **Columns** con 4 servicios de `servicios.json` (Chance, Giros, Pago de servicios y SOAT);
+  - el bloque de **WPForms**.
+- Plugin de formularios: **WPForms Lite**.
+
+Pendiente, por falta de tiempo:
+- El formulario insertado conserva los campos de la plantilla de contacto de WPForms (*Name*, *Email*, *Comment or Message*). Faltan cédula, municipio, celular, local comercial y la autorización de la Ley 1581. El plan era agregarlos con *Required* y validar cédula y celular con las máscaras de WPForms (`999999[9999]` y `3999999999`). La versión React (B1) sí tiene todas las validaciones del brief.
+- Falta la captura en celular.
+- Los colores de Susuerte están aplicados en los bloques (hero, botón y títulos). Faltaría ajustar también la paleta global del tema (*Appearance → Editor → Styles → Colors*) y cambiar el nombre del sitio a "Susuerte".
+
 ## Qué mejoraría con más tiempo
 
 - Mapa con coordenadas reales y "el punto más cercano a mí" con geolocalización.
