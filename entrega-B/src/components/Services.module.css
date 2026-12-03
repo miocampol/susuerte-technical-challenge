@@ -1,0 +1,192 @@
+.section {
+  padding: calc(var(--s-8) + 64px) 0 var(--s-8);
+}
+
+.chips {
+  display: flex;
+  gap: var(--s-2);
+  margin: 0 calc(var(--gutter) * -1) var(--s-5);
+  padding: var(--s-1) var(--gutter);
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+}
+.chips::-webkit-scrollbar {
+  display: none;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  flex-shrink: 0;
+  min-height: 46px;
+  padding: 0 var(--s-2) 0 var(--s-4);
+  border: 2px solid var(--linea);
+  border-radius: var(--r-pill);
+  background: var(--blanco);
+  color: var(--azul-900);
+  font-weight: 800;
+  font-size: var(--fs-small);
+  scroll-snap-align: start;
+  transition:
+    background-color var(--t-fast) var(--ease-out),
+    border-color var(--t-fast) var(--ease-out),
+    color var(--t-fast) var(--ease-out);
+}
+.chip:hover {
+  border-color: var(--azul-300);
+}
+.chip[aria-pressed='true'] {
+  background: var(--azul);
+  border-color: var(--azul);
+  color: var(--blanco);
+}
+.count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 var(--s-2);
+  border-radius: var(--r-pill);
+  background: var(--azul-50);
+  color: var(--azul);
+  font-size: var(--fs-tiny);
+  font-variant-numeric: tabular-nums;
+}
+.chip[aria-pressed='true'] .count {
+  background: var(--amarillo);
+  color: var(--azul-950);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: var(--s-4);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  padding: var(--s-5);
+  background: var(--blanco);
+  border: 1px solid var(--linea);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-1);
+  animation: rise 520ms var(--ease-out) both;
+  animation-delay: calc(var(--i) * 45ms);
+  transition:
+    box-shadow var(--t-med) var(--ease-out),
+    border-color var(--t-med) var(--ease-out);
+}
+.card:hover {
+  border-color: var(--azul-200);
+  box-shadow: var(--shadow-2);
+}
+@keyframes rise {
+  from {
+    opacity: 0.001;
+    transform: translateY(10px);
+  }
+}
+
+.top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: var(--s-4);
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+}
+.icon[data-tone='amarillo'] {
+  background: var(--amarillo);
+  color: var(--azul-950);
+}
+.icon[data-tone='claro'] {
+  background: var(--azul-100);
+  color: var(--azul);
+}
+.icon[data-tone='azul'] {
+  background: var(--azul);
+  color: var(--blanco);
+}
+.icon[data-tone='noche'] {
+  background: var(--azul-900);
+  color: var(--amarillo);
+}
+
+.new {
+  padding: 0.2rem 0.7rem;
+  border-radius: var(--r-pill);
+  background: var(--amarillo-tinte);
+  color: var(--amarillo-tinta);
+  border: 1.5px solid var(--amarillo);
+  font-size: var(--fs-tiny);
+  font-weight: 900;
+  letter-spacing: 0.02em;
+}
+
+.name {
+  font-size: 1.3rem;
+  font-weight: 900;
+  color: var(--azul-900);
+  margin-bottom: var(--s-2);
+}
+.desc {
+  color: var(--tinta-2);
+  margin-bottom: var(--s-3);
+}
+.cat {
+  margin-top: auto;
+  font-size: var(--fs-tiny);
+  font-weight: 800;
+  color: var(--tinta-3);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.foot {
+  margin-top: var(--s-4);
+  padding-top: var(--s-3);
+  border-top: 1px dashed var(--linea);
+}
+.where {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  width: 100%;
+  min-height: 52px;
+  padding: var(--s-2) var(--s-3);
+  margin: 0 calc(var(--s-3) * -1) calc(var(--s-2) * -1);
+  width: calc(100% + var(--s-3) * 2);
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--azul);
+  font-weight: 800;
+  text-align: left;
+  transition: background-color var(--t-fast) var(--ease-out);
+}
+.where small {
+  display: block;
+  font-size: var(--fs-tiny);
+  font-weight: 700;
+  color: var(--tinta-3);
+}
+.where svg {
+  flex-shrink: 0;
+  transition: transform var(--t-fast) var(--ease-out);
+}
+.where:hover {
+  background: var(--azul-50);
+}
+.where:hover svg {
+  transform: translateX(3px);
+}
