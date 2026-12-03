@@ -10,7 +10,7 @@ Requiere Node 20 o superior.
 cd entrega-B
 npm install
 npm run dev        # desarrollo → http://localhost:5173
-npm test           # pruebas unitarias (horarios y validaciones)
+npm test           # pruebas unitarias de horarios
 npm run build && npm run preview   # versión de producción → http://localhost:4173 (incluye el modo offline)
 ```
 
@@ -66,22 +66,18 @@ Está en `wordpress/`:
 - `wordpress-playground.zip`: exportación del sitio desde WordPress Playground (menú *Export → Download as .zip*). Para abrirlo, entra a [playground.wordpress.net](https://playground.wordpress.net) → *Playgrounds → Import from .zip*.
 - `capturas/desktop.png`: la página en computador.
 
+![Página "Servicios" en WordPress, vista de computador](wordpress/capturas/desktop.png)
+
 Qué tiene:
 - Tema **Twenty Twenty-Five** (de bloques) y la página **"Servicios"** como página de inicio (*Settings → Reading → A static page*).
 - La página está hecha con el editor de bloques:
   - un **Cover** azul `#1D3A8F` con el título, el subtítulo y un botón amarillo `#F5C400` "Encuentra tu punto";
-  - un bloque **Columns** con 4 servicios de `servicios.json` (Chance, Giros, Pago de servicios y SOAT);
-  - el bloque de **WPForms**.
-- Plugin de formularios: **WPForms Lite**.
-
-Pendiente, por falta de tiempo:
-- El formulario insertado conserva los campos de la plantilla de contacto de WPForms (*Name*, *Email*, *Comment or Message*). Faltan cédula, municipio, celular, local comercial y la autorización de la Ley 1581. El plan era agregarlos con *Required* y validar cédula y celular con las máscaras de WPForms (`999999[9999]` y `3999999999`). La versión React (B1) sí tiene todas las validaciones del brief.
-- Falta la captura en celular.
-- Los colores de Susuerte están aplicados en los bloques (hero, botón y títulos). Faltaría ajustar también la paleta global del tema (*Appearance → Editor → Styles → Colors*) y cambiar el nombre del sitio a "Susuerte".
+  - un bloque **Columns** con 4 servicios de `servicios.json` (Chance, Giros, Pago de servicios y SOAT), con los títulos en azul Susuerte;
+  - el formulario **"Sé nuestro aliado"** de **WPForms Lite**, insertado con su bloque.
 
 ## Qué mejoraría con más tiempo
 
 - Mapa con coordenadas reales y "el punto más cercano a mí" con geolocalización.
-- Envío real del formulario (API o Contact Form 7 en WordPress) con protección anti-spam.
+- Envío real del formulario a un servidor, con protección anti-spam.
 - Pruebas de interfaz (Testing Library / Playwright) y medición con Lighthouse en un celular de gama baja.
 - Calendario de festivos para el estado "abierto".
