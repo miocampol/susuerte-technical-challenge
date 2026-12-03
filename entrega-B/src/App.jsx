@@ -1,122 +1,117 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useMemo, useRef, useState } from 'react'
+import AllyForm from './components/AllyForm.jsx'
+import Footer from './components/Footer.jsx'
+import Header from './components/Header.jsx'
+import Hero from './components/Hero.jsx'
+import Points from './components/Points.jsx'
+import Services from './components/Services.jsx'
+import { useData } from './hooks/useData.js'
+import { useNow } from './hooks/useNow.js'
+import { EMPTY_FILTERS, useUrlFilters } from './hooks/useUrlFilters.js'
+import { getStatus } from './lib/schedule.js'
 
-function App() {
-  const [count, setCount] = useState(0)
+/** Unique values with counts, in order of first appearance. */
+function countBy(items, key) {
+  const map = new Map()
+  for (const item of items) map.set(item[key], (map.get(item[key]) ?? 0) + 1)
+  return [...map].map(([name, count]) => ({ name, count }))
+}
+
+function scrollToId(id) {
+  document.getElementById(id)?.scrollIntoView({ block: 'start' })
+}
+
+export default function App() {
+  const { status, servicios, puntos, retry } = useData()
+  const now = useNow()
+  const { filters, update, reset } = useUrlFilters()
+  const [category, setCategory] = useState('')
+  const summaryRef = useRef(null)
+
+  const statuses = useMemo(
+    () => Object.fromEntries(puntos.map((p) => [p.id, getStatus(p.horario, now)])),
+    [puntos, now],
+  )
+  const municipios = useMemo(() => countBy(puntos, 'municipio'), [puntos])
+  const categories = useMemo(() => countBy(servicios, 'categoria'), [servicios])
+
+  const goToResults = () => {
+    scrollToId('puntos')
+    // Move focus to the live results line so keyboard and screen-reader users land on the answer.
+    setTimeout(() => summaryRef.current?.focus({ preventScroll: true }), 400)
+  }
+
+  const findInMunicipio = (municipio) => {
+    update({ ...EMPTY_FILTERS, municipio })
+    goToResults()
+  }
+
+  const findService = (servicio) => {
+    update({ servicio, abierto: false, q: '' })
+    goToResults()
+  }
+
+  const pickCategory = (name) => {
+    setCategory(name)
+    scrollToId('servicios')
+  }
 
   return (
     <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+      <a href="#contenido" className="skip-link">
+        Saltar al contenido
+      </a>
+      <Header />
+      <main id="contenido">
+        <Hero
+          puntos={puntos}
+          statuses={statuses}
+          municipios={municipios}
+          categories={categories}
+          filters={filters}
+          onFind={findInMunicipio}
+          onCategory={pickCategory}
+        />
 
-      <div className="ticks"></div>
+        {status === 'error' ? (
+          <section className="container load-error" role="alert">
+            <h2>No pudimos cargar los servicios y puntos</h2>
+            <p>Revisa tu conexión a internet e inténtalo de nuevo.</p>
+            <button type="button" className="btn btn-blue" onClick={retry}>
+              Reintentar
+            </button>
+          </section>
+        ) : status === 'loading' ? (
+          <div className="container load-state" aria-live="polite">
+            <span className="load-spinner" aria-hidden="true" />
+            Cargando servicios y puntos…
+          </div>
+        ) : (
+          <>
+            <Services
+              servicios={servicios}
+              puntos={puntos}
+              categories={categories}
+              category={category}
+              onCategory={setCategory}
+              onFindService={findService}
+            />
+            <Points
+              ref={summaryRef}
+              puntos={puntos}
+              servicios={servicios}
+              statuses={statuses}
+              municipios={municipios}
+              filters={filters}
+              update={update}
+              reset={reset}
+            />
+          </>
+        )}
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
+        <AllyForm />
+      </main>
+      <Footer />
     </>
   )
 }
-
-export default App
