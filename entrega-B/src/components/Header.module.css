@@ -1,0 +1,133 @@
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: var(--azul);
+  color: var(--blanco);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.08), 0 8px 24px -16px rgb(11 26 77 / 0.6);
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+  height: var(--header-h);
+}
+
+.logo {
+  display: block;
+  flex-shrink: 0;
+  padding: var(--s-1) 0;
+}
+.logo img {
+  width: 132px;
+  height: auto;
+}
+
+.toggle {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-right: calc(var(--s-2) * -1);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--blanco);
+}
+.toggle:hover {
+  background: rgb(255 255 255 / 0.1);
+}
+
+/* Mobile: panel drops below the bar */
+.nav {
+  position: absolute;
+  inset: var(--header-h) 0 auto 0;
+  background: var(--azul-900);
+  border-top: 1px solid rgb(255 255 255 / 0.1);
+  box-shadow: 0 24px 40px -20px rgb(11 26 77 / 0.7);
+  clip-path: inset(0 0 100% 0);
+  visibility: hidden;
+  transition:
+    clip-path var(--t-med) var(--ease-out),
+    visibility 0s linear var(--t-med);
+}
+.nav[data-open='true'] {
+  clip-path: inset(0 0 0 0);
+  visibility: visible;
+  transition:
+    clip-path var(--t-med) var(--ease-out),
+    visibility 0s;
+}
+.nav ul {
+  display: grid;
+  gap: var(--s-1);
+  padding: var(--s-3) var(--gutter) var(--s-5);
+}
+
+.link,
+.cta {
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  padding: 0 var(--s-4);
+  border-radius: var(--r-md);
+  font-weight: 800;
+  font-size: 1.125rem;
+  text-decoration: none;
+}
+.link:hover {
+  background: rgb(255 255 255 / 0.08);
+}
+.cta {
+  margin-top: var(--s-2);
+  justify-content: center;
+  background: var(--amarillo);
+  color: var(--azul-950);
+}
+.cta:hover {
+  background: var(--amarillo-hover);
+}
+
+@media (min-width: 860px) {
+  .toggle {
+    display: none;
+  }
+  .logo img {
+    width: 148px;
+  }
+  .nav {
+    position: static;
+    background: none;
+    border: 0;
+    box-shadow: none;
+    clip-path: none;
+    visibility: visible;
+    transition: none;
+  }
+  .nav ul {
+    display: flex;
+    align-items: center;
+    gap: var(--s-2);
+    padding: 0;
+  }
+  .link,
+  .cta {
+    min-height: 44px;
+    font-size: 1rem;
+  }
+  .link {
+    position: relative;
+    color: var(--sobre-azul);
+  }
+  .link:hover {
+    color: var(--blanco);
+    background: rgb(255 255 255 / 0.08);
+  }
+  .cta {
+    margin: 0 0 0 var(--s-2);
+    padding: 0 var(--s-5);
+    border-radius: var(--r-pill);
+  }
+}

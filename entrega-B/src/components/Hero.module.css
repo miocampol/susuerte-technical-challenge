@@ -1,0 +1,308 @@
+.hero {
+  position: relative;
+  background: var(--azul);
+  color: var(--blanco);
+  padding-top: var(--s-6);
+}
+
+.bg {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.star {
+  position: absolute;
+  width: min(120vw, 760px);
+  right: -38%;
+  top: -14%;
+  transform: rotate(-14deg);
+}
+.star path {
+  fill: none;
+  stroke: var(--azul-600);
+  stroke-width: 15;
+  stroke-linejoin: round;
+  opacity: 0.55;
+}
+
+.grid {
+  position: relative;
+  display: grid;
+  align-items: center;
+}
+
+.copy {
+  display: grid;
+  gap: var(--s-4);
+  padding-bottom: var(--s-6);
+}
+
+.title {
+  font-size: var(--fs-display);
+  font-weight: 900;
+  line-height: 1.04;
+  letter-spacing: -0.025em;
+  max-width: 15ch;
+}
+
+.mark {
+  white-space: nowrap;
+  padding-bottom: 0.1em;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 20' preserveAspectRatio='none'%3E%3Cpath d='M3 15C55 6 130 3 197 8' fill='none' stroke='%23F5C400' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E")
+    no-repeat left bottom / 100% 0.3em;
+}
+
+.subtitle {
+  font-size: clamp(1.125rem, 1rem + 0.6vw, 1.375rem);
+  font-weight: 600;
+  color: var(--sobre-azul);
+  max-width: 42ch;
+  text-wrap: balance;
+}
+
+/* Finder: the hero's working primary action */
+.finderWrap {
+  position: relative;
+  margin-top: var(--s-7);
+}
+
+.luckyPeek {
+  position: absolute;
+  z-index: 0;
+  right: -6px;
+  top: -104px;
+  width: 168px;
+  height: auto;
+  transform: rotate(4deg);
+}
+
+.finder {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: var(--s-3);
+  padding: var(--s-5);
+  background: var(--blanco);
+  color: var(--texto);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-3);
+  --focus: var(--azul);
+}
+
+.finderLabel {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-weight: 800;
+  color: var(--azul-900);
+}
+.finderLabel svg {
+  color: var(--azul);
+}
+
+.finderRow {
+  display: grid;
+  gap: var(--s-3);
+}
+
+.select {
+  width: 100%;
+  min-height: 54px;
+  padding: 0 var(--s-6) 0 var(--s-4);
+  border: 2px solid var(--linea);
+  border-radius: var(--r-md);
+  background: var(--fondo)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231D3A8F' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")
+    no-repeat right 14px center / 20px;
+  font-weight: 700;
+  appearance: none;
+  transition: border-color var(--t-fast) var(--ease-out);
+}
+.select:hover {
+  border-color: var(--azul-300);
+}
+
+.findBtn {
+  width: 100%;
+  min-height: 56px;
+}
+
+.live {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--fs-small);
+  font-weight: 700;
+  color: var(--abierto);
+}
+.liveDot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: pulse 2.4s var(--ease-out) infinite;
+}
+@keyframes pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgb(15 112 68 / 0.45);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 9px rgb(15 112 68 / 0);
+  }
+}
+
+/* Desktop visual: Lucky + a live ticket */
+.visual {
+  display: none;
+}
+
+/* Quick tiles overlapping the hero's bottom edge */
+.tilesWrap {
+  position: relative;
+  z-index: 2;
+  margin-bottom: -64px;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--s-3);
+}
+.tile {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  width: 100%;
+  min-height: 76px;
+  padding: var(--s-3);
+  border: 1px solid var(--linea);
+  border-radius: var(--r-md);
+  background: var(--blanco);
+  color: var(--texto);
+  text-align: left;
+  box-shadow: var(--shadow-2);
+  transition:
+    transform var(--t-fast) var(--ease-out),
+    box-shadow var(--t-fast) var(--ease-out),
+    border-color var(--t-fast) var(--ease-out);
+  --focus: var(--azul);
+}
+.tile:hover {
+  transform: translateY(-2px);
+  border-color: var(--azul-200);
+  box-shadow: var(--shadow-3);
+}
+.tileIcon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  background: var(--amarillo);
+  color: var(--azul-950);
+}
+.tileText {
+  display: grid;
+  line-height: 1.25;
+}
+.tileText strong {
+  font-weight: 800;
+  color: var(--azul-900);
+}
+.tileText span {
+  font-size: var(--fs-tiny);
+  font-weight: 600;
+  color: var(--tinta-3);
+}
+
+@media (min-width: 640px) {
+  .finderRow {
+    grid-template-columns: 1fr auto;
+  }
+  .findBtn {
+    width: auto;
+  }
+  .luckyPeek {
+    right: 12px;
+    width: 180px;
+    top: -112px;
+  }
+}
+
+@media (min-width: 760px) {
+  .tiles {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+@media (min-width: 960px) {
+  .hero {
+    padding-top: var(--s-8);
+  }
+  .grid {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+    gap: var(--s-6);
+  }
+  .copy {
+    padding-bottom: var(--s-7);
+  }
+  .finderWrap {
+    margin-top: var(--s-5);
+    max-width: 36rem;
+  }
+  .luckyPeek {
+    display: none;
+  }
+  .star {
+    right: -12%;
+    top: -22%;
+    width: 820px;
+  }
+
+  .visual {
+    position: relative;
+    display: block;
+    align-self: end;
+  }
+  .lucky {
+    width: 100%;
+    max-width: 440px;
+    height: auto;
+    margin-left: auto;
+    filter: drop-shadow(0 18px 28px rgb(11 26 77 / 0.4));
+    /* keep the shadow inside the blue field; the feet sit on the hero's edge */
+    clip-path: inset(-120px -120px 0 -120px);
+  }
+  .ticket {
+    position: absolute;
+    left: 0;
+    bottom: 22%;
+    display: grid;
+    gap: var(--s-1);
+    justify-items: start;
+    padding: var(--s-4) var(--s-5);
+    background: var(--blanco);
+    color: var(--texto);
+    border-radius: var(--r-md);
+    box-shadow: var(--shadow-3);
+    transform: rotate(-4deg);
+    /* punched receipt notches */
+    -webkit-mask: radial-gradient(circle 9px at 0 50%, #0000 98%, #000) left / 51% 100% no-repeat,
+      radial-gradient(circle 9px at 100% 50%, #0000 98%, #000) right / 51% 100% no-repeat;
+    mask: radial-gradient(circle 9px at 0 50%, #0000 98%, #000) left / 51% 100% no-repeat,
+      radial-gradient(circle 9px at 100% 50%, #0000 98%, #000) right / 51% 100% no-repeat;
+  }
+  .ticketName {
+    font-weight: 900;
+    color: var(--azul-900);
+    font-size: 1.0625rem;
+  }
+  .ticketPlace {
+    font-size: var(--fs-small);
+    color: var(--tinta-3);
+    font-weight: 700;
+    margin-bottom: var(--s-1);
+  }
+}

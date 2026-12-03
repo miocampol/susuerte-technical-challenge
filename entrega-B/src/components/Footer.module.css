@@ -1,0 +1,110 @@
+.footer {
+  background: var(--azul-900);
+  color: var(--blanco);
+}
+
+.top {
+  display: grid;
+  gap: var(--s-5);
+  padding-block: var(--s-7) var(--s-6);
+}
+
+.brand img {
+  width: 168px;
+  height: auto;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-2);
+  margin-inline: calc(var(--s-3) * -1);
+}
+.links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--s-3);
+  border-radius: var(--r-sm);
+  font-weight: 700;
+  color: var(--sobre-azul);
+  text-decoration: none;
+}
+.links a:hover {
+  color: var(--blanco);
+  text-decoration: underline;
+}
+
+.social {
+  display: flex;
+  gap: var(--s-2);
+}
+.social a {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.08);
+  color: var(--blanco);
+  transition:
+    background-color var(--t-fast) var(--ease-out),
+    color var(--t-fast) var(--ease-out);
+}
+.social a:hover {
+  background: var(--amarillo);
+  color: var(--azul-950);
+}
+
+.responsible {
+  background: var(--azul-950);
+  border-block: 1px solid rgb(255 255 255 / 0.08);
+}
+.responsibleInner {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+  padding-block: var(--s-4);
+}
+.responsibleInner p {
+  color: var(--sobre-azul);
+  font-weight: 600;
+}
+.responsibleInner strong {
+  color: var(--amarillo);
+  font-weight: 900;
+}
+.badge {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  border: 3px solid var(--amarillo);
+  border-radius: 50%;
+  font-weight: 900;
+  font-size: 0.95rem;
+  color: var(--amarillo);
+}
+
+.bottom {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--s-2) var(--s-5);
+  padding-block: var(--s-4) var(--s-5);
+  font-size: var(--fs-small);
+  color: var(--azul-300);
+  font-weight: 600;
+}
+
+@media (min-width: 860px) {
+  .top {
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: var(--s-7);
+  }
+  .links {
+    justify-content: center;
+  }
+}
