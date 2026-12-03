@@ -10,7 +10,7 @@ Requiere Node 20 o superior.
 cd entrega-B
 npm install
 npm run dev        # desarrollo → http://localhost:5173
-npm test           # pruebas unitarias de horarios
+npm test           # pruebas unitarias (horarios y validaciones)
 npm run build && npm run preview   # versión de producción → http://localhost:4173 (incluye el modo offline)
 ```
 
